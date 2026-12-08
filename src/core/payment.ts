@@ -3,7 +3,16 @@ import { PaymentOptions, PathPaymentOptions, PathPaymentStrictSendOptions } from
 import { createAsset } from '../utils/asset';
 import { Server } from '../utils/network';
 import { findStrictSendPaths } from '../utils/path';
-import { InsufficientBalanceError } from '../errors';
+import { amountToStroops } from '../utils/amount';
+import { InsufficientBalanceError, ValidationError } from '../errors';
+
+function requirePaymentAmount(amount: string, field: string): bigint {
+  const stroops = amountToStroops(amount);
+  if (stroops === undefined || stroops === 0n) {
+    throw new ValidationError(field, 'Use a positive Stellar amount with up to 7 decimal places');
+  }
+  return stroops;
+}
 
 export class PaymentManager {
   constructor(
@@ -16,6 +25,7 @@ export class PaymentManager {
    */
   async sendPayment(options: PaymentOptions): Promise<string> {
     const { from, to, amount, asset = 'native', memo } = options;
+    const required = requirePaymentAmount(amount, 'amount');
 
     const sourceKeypair = Keypair.fromSecret(from);
     const sourceAccount = await this.server.loadAccount(sourceKeypair.publicKey());
@@ -34,7 +44,8 @@ export class PaymentManager {
         : b.asset_code === asset.code && b.asset_issuer === asset.issuer,
     );
 
-    if (matchingBalance && parseFloat(matchingBalance.balance) < parseFloat(amount)) {
+    const available = matchingBalance && amountToStroops(matchingBalance.balance);
+    if (matchingBalance && available !== undefined && available < required) {
       throw new InsufficientBalanceError(assetCode, amount, matchingBalance.balance);
     }
 
@@ -73,6 +84,8 @@ export class PaymentManager {
    */
   async sendPathPayment(options: PathPaymentOptions): Promise<string> {
     const { from, to, sendAsset, destAsset, destAmount, maxSend } = options;
+    requirePaymentAmount(destAmount, 'destAmount');
+    requirePaymentAmount(maxSend, 'maxSend');
 
     try {
       const sourceKeypair = Keypair.fromSecret(from);
@@ -113,9 +126,8 @@ export class PaymentManager {
   async sendPathPaymentStrictSend(options: PathPaymentStrictSendOptions): Promise<string> {
     const { from, to, sendAsset, sendAmount, destAsset, minDestAmount, path, memo } = options;
 
-    if (parseFloat(sendAmount) <= 0 || parseFloat(minDestAmount) <= 0) {
-      throw new Error('Amounts must be greater than zero');
-    }
+    requirePaymentAmount(sendAmount, 'sendAmount');
+    const minimum = requirePaymentAmount(minDestAmount, 'minDestAmount');
 
     const sourceKeypair = Keypair.fromSecret(from);
     const sourceAccount = await this.server.loadAccount(sourceKeypair.publicKey());
@@ -123,7 +135,8 @@ export class PaymentManager {
     let resolvedPath = path;
     if (!resolvedPath) {
       const quote = await findStrictSendPaths(this.server, sendAsset, sendAmount, destAsset);
-      if (parseFloat(quote.destAmount) < parseFloat(minDestAmount)) {
+      const quoted = amountToStroops(quote.destAmount);
+      if (quoted === undefined || quoted < minimum) {
         throw new Error(
           `Slippage exceeded: quoted destination amount ${quote.destAmount} is below minDestAmount ${minDestAmount}`,
         );
