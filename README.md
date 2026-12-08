@@ -161,6 +161,8 @@ const signedTx = toolkit.signMultiSigTransaction(tx, [masterSecret, signer2Secre
 
 ### Path Payment Strict Send
 
+Pass amounts as strings to preserve all seven decimal places. With automatic path discovery, the toolkit compares Horizon quotes in stroops and submits only when the chosen quote meets `minDestAmount`. The signed transaction carries the same minimum for Stellar to enforce when it executes.
+
 ```typescript
 // Send exact source amount (100 XLM) with automatic Horizon path discovery and slippage protection
 await toolkit.sendPathPaymentStrictSend({

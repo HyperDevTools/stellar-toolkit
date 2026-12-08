@@ -1,5 +1,6 @@
 import { Asset } from 'stellar-sdk';
 import { CustomAsset } from '../types';
+import { amountToStroops } from './amount';
 import { createAsset } from './asset';
 import { Server } from './network';
 
@@ -27,10 +28,17 @@ export async function findStrictSendPaths(
     throw new Error('No path found for strict send payment');
   }
 
-  // Pick the path yielding the highest destination amount
-  const best = records.reduce((prev, curr) =>
-    parseFloat(curr.destination_amount) > parseFloat(prev.destination_amount) ? curr : prev,
-  );
+  let best: (typeof records)[number] | undefined;
+  let bestAmount = 0n;
+  for (const record of records) {
+    const amount = amountToStroops(record.destination_amount);
+    if (amount !== undefined && amount > bestAmount) {
+      best = record;
+      bestAmount = amount;
+    }
+  }
+  if (!best)
+    throw new Error('Horizon returned no valid destination amount for strict send payment');
 
   const hops: ('native' | CustomAsset)[] = (best.path || []).map(
     (hop: { asset_type: string; asset_code?: string; asset_issuer?: string }) => {

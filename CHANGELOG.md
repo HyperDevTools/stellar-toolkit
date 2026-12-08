@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Validate payment amounts before contacting Horizon. Compare balances and strict-send quotes in exact stroops, preserving differences down to 0.0000001 even for large amounts.
+
 ### Planned
 - Multi-signature account support
 - Path payment strict send operations

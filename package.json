@@ -35,15 +35,17 @@
   },
   "homepage": "https://github.com/HyperDevTools/stellar-toolkit#readme",
   "dependencies": {
+    "bignumber.js": "^9.3.1",
     "stellar-sdk": "^13.3.0"
   },
   "devDependencies": {
-    "@types/jest": "^29.5.11",
+    "@eslint/js": "^9.39.5",
+    "@types/jest": "^30.0.0",
     "@types/node": "^26.6.6",
     "@typescript-eslint/eslint-plugin": "^8.72.2",
     "@typescript-eslint/parser": "^8.72.1",
-    "eslint": "^8.56.0",
-    "jest": "^29.7.0",
+    "eslint": "^9.39.5",
+    "jest": "^30.5.2",
     "prettier": "^3.10.1",
     "ts-jest": "^29.1.1",
     "typescript": "^5.3.3"
@@ -52,9 +54,14 @@
     "node": ">=18.0.0"
   },
   "overrides": {
+    "cross-spawn": "^7.1.2",
+    "glob": "^14.0.8",
+    "test-exclude": {
+      "minimatch": "^11.0.11"
+    },
     "toml": "^5.0.1",
     "@typescript-eslint/typescript-estree": {
-      "minimatch": "^11.0.1"
+      "minimatch": "^11.0.11"
     }
   }
 }

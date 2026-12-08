@@ -1,4 +1,4 @@
-import { Account, Keypair } from 'stellar-sdk';
+import { Account, Keypair, Transaction } from 'stellar-sdk';
 import { StellarToolkit } from '../index';
 
 describe('StellarToolkit - Path Payment Strict Send', () => {
@@ -147,6 +147,61 @@ describe('StellarToolkit - Path Payment Strict Send', () => {
     expect(hash).toBe('strict_send_tx_hash');
     expect(server.strictSendPaths).toHaveBeenCalledTimes(1);
   });
+
+  it('selects the better route when valid quotes differ by one stroop', async () => {
+    const sender = Keypair.random();
+    const server = setupMockServer([
+      { destination_amount: '900719925474.0000001', path: [] },
+      { destination_amount: '900719925474.0000002', path: [{ asset_type: 'native' }] },
+    ]);
+
+    await toolkit.sendPathPaymentStrictSend({
+      from: sender.secret(),
+      to: Keypair.random().publicKey(),
+      sendAsset: 'native',
+      sendAmount: '100',
+      destAsset: usdc,
+      minDestAmount: '900719925474.0000002',
+    });
+
+    const transaction = server.submitTransaction.mock.calls[0][0] as Transaction;
+    expect(transaction.operations[0]).toMatchObject({
+      type: 'pathPaymentStrictSend',
+      destMin: '900719925474.0000002',
+      path: [expect.objectContaining({ code: 'XLM' })],
+    });
+  });
+
+  it('rejects a quote one stroop below the minimum before submission', async () => {
+    const server = setupMockServer([{ destination_amount: '900719925474.0000001', path: [] }]);
+
+    await expect(
+      toolkit.sendPathPaymentStrictSend({
+        from: Keypair.random().secret(),
+        to: Keypair.random().publicKey(),
+        sendAsset: 'native',
+        sendAmount: '100',
+        destAsset: usdc,
+        minDestAmount: '900719925474.0000002',
+      }),
+    ).rejects.toThrow(/Slippage exceeded/);
+    expect(server.submitTransaction).not.toHaveBeenCalled();
+  });
+
+  it.each(['0', '1e', '0.00000001', '922337203685.4775808'])(
+    'rejects the invalid amount %s before making a Horizon request',
+    async (amount) => {
+      const server = setupMockServer([]);
+
+      await expect(
+        toolkit.sendPayment({ from: 'unused', to: 'unused', amount }),
+      ).rejects.toMatchObject({
+        name: 'ValidationError',
+        details: expect.objectContaining({ field: 'amount' }),
+      });
+      expect(server.loadAccount).not.toHaveBeenCalled();
+    },
+  );
 
   it('covers sendPayment, sendPathPayment, and trustline helpers', async () => {
     const sender = Keypair.random();
