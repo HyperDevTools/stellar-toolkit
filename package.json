@@ -56,6 +56,9 @@
   "overrides": {
     "cross-spawn": "^7.1.2",
     "glob": "^14.0.8",
+    "test-exclude": {
+      "minimatch": "^11.0.11"
+    },
     "toml": "^5.0.1",
     "@typescript-eslint/typescript-estree": {
       "minimatch": "^11.0.11"
